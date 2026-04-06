@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Report — Power BI</title>
+<link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ─── Power BI Global ─── */
+  body {
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    background: #e5e5e5;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh; padding: 20px;
+  }
+
+  /* ─── Canvas Shell (1280×720 Power BI canvas) ─── */
+  .pbi-canvas {
+    width: 1280px;
+    min-height: 720px;
+    background: #f6f6f6;
+    position: relative;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Top Header Bar ─── */
+  .pbi-header {
+    background: #454545;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 0;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .pbi-logo {
+    display: flex; align-items: center; gap: 8px;
+    margin-right: 24px;
+    flex-shrink: 0;
+  }
+  .pbi-logo svg { width: 22px; height: 22px; }
+  .pbi-logo-text { color: #fff; font-size: 13px; font-weight: 400; opacity: 0.9; white-space: nowrap; }
+
+  /* Page nav buttons */
+  .pbi-nav { display: flex; gap: 0; flex: 1; }
+  .pbi-nav-btn {
+    background: transparent;
+    border: none;
+    color: #d0d0d0;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    font-weight: 400;
+    padding: 0 20px;
+    height: 68px;
+    cursor: pointer;
+    position: relative;
+    white-space: nowrap;
+    transition: color 0.15s, background 0.15s;
+    letter-spacing: 0.01em;
+  }
+  .pbi-nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .pbi-nav-btn.active {
+    color: #fff;
+    background: rgba(255,255,255,0.12);
+  }
+  .pbi-nav-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0; height: 3px;
+    background: #118DFF;
+  }
+
+  /* Header right icons */
+  .pbi-header-right {
+    display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0;
+  }
+  .pbi-icon-btn {
+    background: transparent; border: none; cursor: pointer;
+    width: 32px; height: 32px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: #bbb; transition: background 0.15s, color 0.15s;
+  }
+  .pbi-icon-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+
+  /* ─── Body (sidebar + main) ─── */
+  .pbi-body {
+    flex: 1; display: flex; overflow: hidden;
+  }
+
+  /* ─── Left Filter Panel ─── */
+  .pbi-sidebar {
+    width: 256px;
+    background: #f6f6f6;
+    border-right: 1px solid #d9d9d9;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 10px;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: #252423;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 6px 4px 2px;
+    border-bottom: 1.5px solid #118DFF;
+    margin-bottom: 4px;
+  }
+  .filter-group {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .filter-group-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: #605e5c;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-group-label::before {
+    content: '';
+    width: 3px; height: 12px;
+    background: #118DFF;
+    border-radius: 2px;
+  }
+  .filter-select {
+    width: 100%; padding: 5px 8px;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 12px; color: #252423;
+    border: 1px solid #d0d0d0; border-radius: 3px;
+    background: #fff; cursor: pointer; outline: none;
+  }
+  .filter-select:focus { border-color: #118DFF; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .chip {
+    font-size: 11px; padding: 3px 10px;
+    border: 1px solid #d0d0d0; border-radius: 12px;
+    background: #fff; cursor: pointer; color: #252423;
+    transition: all 0.12s;
+    user-select: none;
+  }
+  .chip:hover { border-color: #118DFF; color: #118DFF; }
+  .chip.active { background: #118DFF; color: #fff; border-color: #118DFF; }
+
+  .sidebar-stat {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-left: 3px solid #118DFF;
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .ss-label { font-size: 10px; color: #605e5c; text-transform: uppercase; letter-spacing: 0.05em; }
+  .ss-value { font-size: 20px; font-weight: 700; color: #118DFF; margin-top: 2px; }
+  .ss-sub { font-size: 10px; color: #a0a0a0; margin-top: 1px; }
+
+  /* ─── Main Content ─── */
+  .pbi-main {
+    flex: 1; padding: 14px; overflow-y: auto; overflow-x: hidden;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  /* ─── Page Sections ─── */
+  .page { display: none; flex-direction: column; gap: 10px; }
+  .page.active { display: flex; }
+
+  /* ─── KPI Row ─── */
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .kpi-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    background: #118DFF;
+  }
+  .kpi-label {
+    font-size: 10.5px; color: #605e5c; font-weight: 400;
+    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px;
+  }
+  .kpi-value { font-size: 24px; font-weight: 700; color: #252423; line-height: 1; }
+  .kpi-delta {
+    font-size: 10.5px; margin-top: 5px; display: flex; align-items: center; gap: 3px;
+  }
+  .delta-up { color: #1AAB40; } .delta-down { color: #D64554; }
+
+  /* ─── Chart Cards ─── */
+  .chart-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 14px 16px;
+    display: flex; flex-direction: column;
+  }
+  .chart-title {
+    font-size: 11.5px; font-weight: 600; color: #252423;
+    margin-bottom: 2px; line-height: 1.35;
+  }
+  .chart-subtitle { font-size: 10px; color: #a0a0a0; margin-bottom: 10px; }
+  .chart-wrap { position: relative; flex: 1; }
+
+  /* Layout rows */
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .row-60-40 { display: grid; grid-template-columns: 60fr 40fr; gap: 8px; }
+  .row-40-60 { display: grid; grid-template-columns: 40fr 60fr; gap: 8px; }
+
+  /* ─── Page 3 Flip Panels ─── */
+  .flip-container { position: relative; }
+  .flip-btns { display: flex; gap: 0; margin-bottom: 8px; }
+  .flip-btn {
+    font-size: 11px; padding: 5px 14px;
+    border: 1px solid #d0d0d0; background: #f6f6f6; color: #605e5c;
+    cursor: pointer; font-family: 'Segoe UI', sans-serif;
+    transition: all 0.12s;
+  }
+  .flip-btn:first-child { border-radius: 3px 0 0 3px; }
+  .flip-btn:last-child { border-radius: 0 3px 3px 0; border-left: none; }
+  .flip-btn.active { background: #118DFF; color: #fff; border-color: #118DFF; }
+
+  /* ─── Donut center label ─── */
+  .donut-wrap { position: relative; }
+  .donut-center {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none;
+  }
+  .donut-center .dc-val { font-size: 15px; font-weight: 700; color: #252423; }
+  .donut-center .dc-lbl { font-size: 9px; color: #a0a0a0; }
+
+  /* ─── Legend ─── */
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: #605e5c; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ─── Power BI Footer ─── */
+  .pbi-footer {
+    background: #454545; height: 28px;
+    display: flex; align-items: center; padding: 0 16px;
+    gap: 16px; flex-shrink: 0;
+  }
+  .pbi-footer span { font-size: 10px; color: #aaa; }
+  .pbi-footer .dot { width: 6px; height: 6px; border-radius: 50%; background: #1AAB40; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f1f1f1; }
+  ::-webkit-scrollbar-thumb { background: #c0c0c0; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="pbi-canvas">
+
+  <!-- ══════ HEADER ══════ -->
+  <div class="pbi-header">
+    <div class="pbi-logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <rect x="1" y="10" width="5" height="13" fill="#F2C811"/>
+        <rect x="9" y="5" width="5" height="18" fill="#F2C811"/>
+        <rect x="17" y="1" width="5" height="22" fill="#F2C811"/>
+      </svg>
+      <span class="pbi-logo-text">Power BI &nbsp;|&nbsp; Sales Report</span>
+    </div>
+
+    <div class="pbi-nav">
+      <button class="pbi-nav-btn active" onclick="switchPage(0, this)">Executive Overview &amp; Trends</button>
+      <button class="pbi-nav-btn" onclick="switchPage(1, this)">Product &amp; Channel Performance</button>
+      <button class="pbi-nav-btn" onclick="switchPage(2, this)">Geographic &amp; Customer Insights</button>
+    </div>
+
+    <div class="pbi-header-right">
+      <button class="pbi-icon-btn" title="Filters">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/></svg>
+      </button>
+      <button class="pbi-icon-btn" title="Export">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+      </button>
+      <button class="pbi-icon-btn" title="Share">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════ BODY ══════ -->
+  <div class="pbi-body">
+
+    <!-- ── Left Sidebar ── -->
+    <div class="pbi-sidebar">
+      <div class="sidebar-title">Filters &amp; Slicers</div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Year</div>
+        <select class="filter-select" id="yearFilter" onchange="applyFilters()">
+          <option value="all">All Years (2014–2018)</option>
+          <option value="2014">2014</option>
+          <option value="2015">2015</option>
+          <option value="2016">2016</option>
+          <option value="2017">2017</option>
+          <option value="2018">2018 (Jan–Feb)</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Sales Channel</div>
+        <div class="filter-chips">
+          <div class="chip active" onclick="toggleChip(this,'channel')">All</div>
+          <div class="chip" onclick="toggleChip(this,'channel')">Wholesale</div>
+          <div class="chip" onclick="toggleChip(this,'channel')">Distributor</div>
+          <div class="chip" onclick="toggleChip(this,'channel')">Export</div>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">US Region</div>
+        <div class="filter-chips">
+          <div class="chip active" onclick="toggleChip(this,'region')">All</div>
+          <div class="chip" onclick="toggleChip(this,'region')">West</div>
+          <div class="chip" onclick="toggleChip(this,'region')">South</div>
+          <div class="chip" onclick="toggleChip(this,'region')">Midwest</div>
+          <div class="chip" onclick="toggleChip(this,'region')">Northeast</div>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <div class="filter-group-label">Product</div>
+        <select class="filter-select">
+          <option>All Products (30)</option>
+          <option>Product 25</option><option>Product 26</option>
+          <option>Product 13</option><option>Product 14</option>
+          <option>Product 5</option>
+        </select>
+      </div>
+
+      <div class="sidebar-stat">
+        <div class="ss-label">Total Revenue</div>
+        <div class="ss-value">$1.24B</div>
+        <div class="ss-sub">64,104 order lines</div>
+      </div>
+      <div class="sidebar-stat" style="border-left-color:#1AAB40;">
+        <div class="ss-label">Gross Profit</div>
+        <div class="ss-value" style="color:#1AAB40;">$1.14B</div>
+        <div class="ss-sub">Margin: 92.5%</div>
+      </div>
+      <div class="sidebar-stat" style="border-left-color:#E66C37;">
+        <div class="ss-label">Active Customers</div>
+        <div class="ss-value" style="color:#E66C37;">175</div>
+        <div class="ss-sub">3 Sales Channels</div>
+      </div>
+    </div>
+
+    <!-- ── Main Content ── -->
+    <div class="pbi-main">
+
+      <!-- ════ PAGE 1: Executive Overview & Trends ════ -->
+      <div class="page active" id="page-0">
+
+        <!-- KPI Cards -->
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Revenue</div>
+            <div class="kpi-value">$1.235B</div>
+            <div class="kpi-delta delta-down">▼ 1.4% vs prior year</div>
+          </div>
+          <div class="kpi-card" style="border-bottom-color:#1AAB40">
+            <div class="kpi-label">Total Profit</div>
+            <div class="kpi-value" style="color:#1AAB40">$1.141B</div>
+            <div class="kpi-delta delta-up">▲ Consistent</div>
+          </div>
+          <div class="kpi-card" style="border-bottom-color:#E66C37">
+            <div class="kpi-label">Profit Margin %</div>
+            <div class="kpi-value" style="color:#E66C37">92.5%</div>
+            <div class="kpi-delta" style="color:#a0a0a0">Industry-leading</div>
+          </div>
+          <div class="kpi-card" style="border-bottom-color:#744EC2">
+            <div class="kpi-label">Total Orders</div>
+            <div class="kpi-value" style="color:#744EC2">10,684</div>
+            <div class="kpi-delta" style="color:#a0a0a0">64,104 line items</div>
+          </div>
+          <div class="kpi-card" style="border-bottom-color:#12239E">
+            <div class="kpi-label">Revenue per Order</div>
+            <div class="kpi-value" style="color:#12239E">$115.7K</div>
+            <div class="kpi-delta" style="color:#a0a0a0">Avg order value</div>
+          </div>
+        </div>
+
+        <!-- Row: Monthly Revenue + Monthly Profit -->
+        <div class="row-2">
+          <div class="chart-card">
+            <div class="chart-title">Monthly Revenue Rhythm: Uncovering Seasonality Peaks</div>
+            <div class="chart-subtitle">SUM of Line Total by Month Name</div>
+            <div class="chart-wrap" style="height:180px;"><canvas id="c-monthly-rev"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Profit Pulse: Tracking Monthly Earnings Momentum</div>
+            <div class="chart-subtitle">SUM of Gross Profit by Month Name</div>
+            <div class="chart-wrap" style="height:180px;"><canvas id="c-monthly-profit"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Row: Order Value Dist + Scatter -->
+        <div class="row-60-40">
+          <div class="chart-card">
+            <div class="chart-title">Order Value Spectrum: Mapping Customer Spending Tiers</div>
+            <div class="chart-subtitle">Distribution of Line Total values into spending bins</div>
+            <div class="chart-wrap" style="height:175px;"><canvas id="c-order-dist"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Unit Price Vs Profit Margin: Spotting High Margin Price Bands</div>
+            <div class="chart-subtitle">Unit Price (X) vs Profit Margin % (Y) — scatter by product</div>
+            <div class="chart-wrap" style="height:175px;"><canvas id="c-scatter-price"></canvas></div>
+          </div>
+        </div>
+
+      </div><!-- /page-0 -->
+
+      <!-- ════ PAGE 2: Product & Channel Performance ════ -->
+      <div class="page" id="page-1">
+
+        <!-- Row: Top products + Margin + Scatter -->
+        <div class="row-3" style="align-items:start;">
+          <div class="chart-card">
+            <div class="chart-title">Revenue Champions: Best-Selling Products Driving Growth</div>
+            <div class="chart-subtitle">Total Revenue by product_name (Top 10)</div>
+            <div class="chart-wrap" style="height:220px;"><canvas id="c-prod-rev"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">High-Margin Heroes: Most Efficient Products to Sell</div>
+            <div class="chart-subtitle">Profit Margin % by product_name (Top 10)</div>
+            <div class="chart-wrap" style="height:220px;"><canvas id="c-prod-margin"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Strategic Product Positioning: Revenue vs. Profitability</div>
+            <div class="chart-subtitle">Total Revenue (X) vs Avg Profit Margin % (Y) · size = order count</div>
+            <div class="chart-wrap" style="height:220px;"><canvas id="c-scatter-pos"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Row: 3 Channel Donuts -->
+        <div class="row-3">
+          <div class="chart-card">
+            <div class="chart-title">Channel Power Play: Where the Revenue Comes From</div>
+            <div class="chart-subtitle">Total Revenue by channel</div>
+            <div class="donut-wrap" style="height:190px; position:relative;">
+              <canvas id="c-ch-rev"></canvas>
+              <div class="donut-center"><div class="dc-val">$1.24B</div><div class="dc-lbl">TOTAL REV</div></div>
+            </div>
+            <div class="legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#118DFF"></div>Wholesale 54%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#12239E"></div>Distributor 31%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#E66C37"></div>Export 15%</div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Profit Pipeline by Channel: Who's Really Paying Off?</div>
+            <div class="chart-subtitle">Total Profit by channel</div>
+            <div class="donut-wrap" style="height:190px; position:relative;">
+              <canvas id="c-ch-profit"></canvas>
+              <div class="donut-center"><div class="dc-val">$1.14B</div><div class="dc-lbl">TOTAL PROFIT</div></div>
+            </div>
+            <div class="legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#1AAB40"></div>Wholesale 54%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#197278"></div>Distributor 31%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#D9B300"></div>Export 15%</div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Channel Efficiency Scorecard: Margin per Sale by Route</div>
+            <div class="chart-subtitle">Profit Margin % by channel</div>
+            <div class="donut-wrap" style="height:190px; position:relative;">
+              <canvas id="c-ch-margin"></canvas>
+              <div class="donut-center"><div class="dc-val">92.5%</div><div class="dc-lbl">AVG MARGIN</div></div>
+            </div>
+            <div class="legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#6B007B"></div>Wholesale 92.5%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#E044A7"></div>Distributor 92.4%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#744EC2"></div>Export 92.6%</div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /page-1 -->
+
+      <!-- ════ PAGE 3: Geographic & Customer Insights ════ -->
+      <div class="page" id="page-2">
+
+        <!-- Top: Top/Bottom 5 flip panel -->
+        <div class="chart-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div>
+              <div class="chart-title">Customer & State Rankings — Top 5 vs Bottom 5 Analysis</div>
+              <div class="chart-subtitle">Toggle between top and bottom performers by revenue and profit margin</div>
+            </div>
+            <div class="flip-btns">
+              <button class="flip-btn active" onclick="flipPanel('top',this)">▲ Top 5</button>
+              <button class="flip-btn" onclick="flipPanel('bottom',this)">▼ Bottom 5</button>
+            </div>
+          </div>
+          <div id="top-panel" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Top 5 Customers — Revenue</div><div style="height:155px;position:relative;"><canvas id="c-top-cust-rev"></canvas></div></div>
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Top 5 Customers — Profit Margin</div><div style="height:155px;position:relative;"><canvas id="c-top-cust-margin"></canvas></div></div>
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Top 5 States — Revenue</div><div style="height:155px;position:relative;"><canvas id="c-top-states"></canvas></div></div>
+          </div>
+          <div id="bottom-panel" style="display:none;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Bottom 5 Customers — Revenue</div><div style="height:155px;position:relative;"><canvas id="c-bot-cust-rev"></canvas></div></div>
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Bottom 5 Customers — Profit Margin</div><div style="height:155px;position:relative;"><canvas id="c-bot-cust-margin"></canvas></div></div>
+            <div><div style="font-size:10px;font-weight:600;color:#605e5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Bottom 5 States — Revenue</div><div style="height:155px;position:relative;"><canvas id="c-bot-states"></canvas></div></div>
+          </div>
+        </div>
+
+        <!-- Bottom: Region donuts + Map-style chart -->
+        <div class="row-3">
+          <div class="chart-card">
+            <div class="chart-title">Total Revenue by Region</div>
+            <div class="chart-subtitle">us_region — SUM of Line Total</div>
+            <div class="donut-wrap" style="height:185px;position:relative;">
+              <canvas id="c-region-rev"></canvas>
+              <div class="donut-center"><div class="dc-val">$1.24B</div><div class="dc-lbl">TOTAL</div></div>
+            </div>
+            <div class="legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#118DFF"></div>West 30.1%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#E66C37"></div>South 27.1%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#12239E"></div>Midwest 25.9%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#D64550"></div>Northeast 16.9%</div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Profit Margin % by Region</div>
+            <div class="chart-subtitle">us_region — AVG Profit Margin %</div>
+            <div class="donut-wrap" style="height:185px;position:relative;">
+              <canvas id="c-region-margin"></canvas>
+              <div class="donut-center"><div class="dc-val">92.5%</div><div class="dc-lbl">AVG</div></div>
+            </div>
+            <div class="legend">
+              <div class="legend-item"><div class="legend-dot" style="background:#1AAB40"></div>West 92.6%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#197278"></div>South 92.5%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#744EC2"></div>Midwest 92.4%</div>
+              <div class="legend-item"><div class="legend-dot" style="background:#D9B300"></div>Northeast 92.5%</div>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Revenue vs. Orders by Region</div>
+            <div class="chart-subtitle">Bubble — Revenue (X) · Margin % (Y) · Orders (size)</div>
+            <div style="height:185px;position:relative;"><canvas id="c-region-bubble"></canvas></div>
+          </div>
+        </div>
+
+      </div><!-- /page-2 -->
+
+    </div><!-- /pbi-main -->
+  </div><!-- /pbi-body -->
+
+  <!-- ══════ FOOTER ══════ -->
+  <div class="pbi-footer">
+    <div class="dot"></div>
+    <span>Connected · Regional Sales Dataset · Last refreshed: Apr 04, 2026</span>
+    <span style="margin-left:auto;">64,104 rows · 6 tables · 3 pages</span>
+  </div>
+
+</div><!-- /pbi-canvas -->
+
+<script>
+// ─── Color Palette (Power BI CY24SU10 theme) ───
+const PBI = {
+  blue:   '#118DFF',
+  navy:   '#12239E',
+  orange: '#E66C37',
+  purple: '#6B007B',
+  pink:   '#E044A7',
+  violet: '#744EC2',
+  gold:   '#D9B300',
+  red:    '#D64550',
+  teal:   '#197278',
+  green:  '#1AAB40',
+  grid:   'rgba(0,0,0,0.06)',
+  text:   '#605e5c',
+};
+
+const DEF_OPT = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', titleColor: '#252423', bodyColor: '#605e5c', borderColor: '#e0e0e0', borderWidth: 1, padding: 10, callbacks: {} } },
+  scales: {}
+};
+
+function barOpt(axis='x') {
+  return {
+    ...DEF_OPT,
+    scales: {
+      x: { ticks: { font: { size: 10, family: 'Segoe UI' }, color: PBI.text }, grid: { color: axis==='x' ? PBI.grid : 'transparent' }, border: { display: false } },
+      y: { ticks: { font: { size: 10, family: 'Segoe UI' }, color: PBI.text, callback: v => axis==='x' ? '$'+Math.round(v/1e6)+'M' : v }, grid: { color: axis==='x' ? 'transparent' : PBI.grid }, border: { display: false } }
+    }
+  };
+}
+
+function hbarOpt(fmtFn) {
+  return {
+    ...DEF_OPT,
+    indexAxis: 'y',
+    scales: {
+      x: { ticks: { font: { size: 9 }, color: PBI.text, callback: fmtFn || (v => '$'+Math.round(v/1e6)+'M') }, grid: { color: PBI.grid }, border: { display: false } },
+      y: { ticks: { font: { size: 10 }, color: PBI.text }, grid: { display: false }, border: { display: false } }
+    }
+  };
+}
+
+// ─── PAGE 1: Monthly Revenue ───
+new Chart('c-monthly-rev', {
+  type: 'line',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    datasets: [
+      { label: '2014', data: [25.0,23.9,23.7,24.9,25.7,23.8,23.5,25.4,25.5,24.3,26.3,25.7], borderColor: PBI.blue, backgroundColor: 'rgba(17,141,255,0.08)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: PBI.blue, tension: 0.35, fill: true },
+      { label: '2015', data: [25.5,23.0,24.4,23.7,25.0,24.5,24.8,26.2,24.7,25.5,25.6,25.6], borderColor: PBI.orange, backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 2, tension: 0.35, borderDash: [4,3] },
+      { label: '2016', data: [24.9,23.2,26.4,23.2,25.3,24.8,24.8,25.1,24.6,25.9,25.1,25.0], borderColor: PBI.teal, backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 2, tension: 0.35, borderDash: [4,3] },
+      { label: '2017', data: [24.0,21.2,26.1,23.4,26.3,23.8,24.1,25.3,24.8,25.4,24.4,25.0], borderColor: PBI.red, backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 2, tension: 0.35 }
+    ]
+  },
+  options: { ...barOpt('x'), plugins: { ...DEF_OPT.plugins, legend: { display: true, position: 'top', labels: { font: { size: 9 }, color: PBI.text, boxWidth: 12, padding: 8 } }, tooltip: { ...DEF_OPT.plugins.tooltip, callbacks: { label: ctx => ` ${ctx.dataset.label}: $${ctx.raw.toFixed(1)}M` } } }, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text }, grid: { color: PBI.grid }, border: { display: false } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => '$'+v+'M' }, grid: { color: PBI.grid }, border: { display: false }, min: 18, max: 30 } } }
+});
+
+new Chart('c-monthly-profit', {
+  type: 'line',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    datasets: [
+      { label: '2014', data: [23.1,22.1,21.9,23.0,23.7,22.0,21.7,23.5,23.5,22.4,24.3,23.7], borderColor: PBI.green, backgroundColor: 'rgba(26,171,64,0.08)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: PBI.green, tension: 0.35, fill: true },
+      { label: '2017', data: [22.2,19.6,24.1,21.7,24.3,22.0,22.3,23.4,22.9,23.5,22.5,23.1], borderColor: PBI.red, backgroundColor: 'transparent', borderWidth: 1.5, pointRadius: 2, tension: 0.35 }
+    ]
+  },
+  options: { ...barOpt('x'), plugins: { ...DEF_OPT.plugins, legend: { display: true, position: 'top', labels: { font: { size: 9 }, color: PBI.text, boxWidth: 12, padding: 8 } } }, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text }, grid: { color: PBI.grid }, border: { display: false } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => '$'+v+'M' }, grid: { color: PBI.grid }, border: { display: false }, min: 15, max: 28 } } }
+});
+
+new Chart('c-order-dist', {
+  type: 'bar',
+  data: {
+    labels: ['<$5K','$5–10K','$10–20K','$20–35K','$35–50K','$50–65K','$65–80K'],
+    datasets: [{ data: [1820, 9640, 22310, 18740, 8110, 2890, 594], backgroundColor: PBI.blue, borderRadius: 2, borderSkipped: false }]
+  },
+  options: { ...barOpt('x'), plugins: { ...DEF_OPT.plugins, tooltip: { ...DEF_OPT.plugins.tooltip, callbacks: { label: ctx => ` Orders: ${ctx.raw.toLocaleString()}` } } }, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text }, grid: { display: false }, border: { display: false } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => v.toLocaleString() }, grid: { color: PBI.grid }, border: { display: false } } } }
+});
+
+new Chart('c-scatter-price', {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      data: [
+        {x:167,y:92.3},{x:350,y:92.5},{x:620,y:92.4},{x:890,y:92.6},{x:1100,y:92.7},
+        {x:1400,y:92.5},{x:1850,y:92.8},{x:2100,y:92.4},{x:2500,y:92.5},{x:2900,y:92.9},
+        {x:3200,y:92.6},{x:3600,y:92.5},{x:4100,y:92.7},{x:4800,y:92.3},{x:5400,y:92.8},
+        {x:6000,y:92.5},{x:6566,y:92.7}
+      ],
+      backgroundColor: PBI.blue+'aa', pointRadius: 5, pointHoverRadius: 7
+    }]
+  },
+  options: { ...DEF_OPT, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => '$'+v }, grid: { color: PBI.grid }, border: { display: false }, title: { display: true, text: 'Unit Price', font: { size: 9 }, color: PBI.text } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => v+'%' }, grid: { color: PBI.grid }, border: { display: false }, min: 91, max: 94, title: { display: true, text: 'Profit Margin %', font: { size: 9 }, color: PBI.text } } } }
+});
+
+// ─── PAGE 2: Products ───
+new Chart('c-prod-rev', {
+  type: 'bar',
+  data: {
+    labels: ['P26','P25','P13','P14','P5','P15','P2','P4','P1','P3'],
+    datasets: [{ data: [117.3,109.5,78.3,75.4,70.8,67.3,57.4,56.7,56.0,51.8], backgroundColor: [PBI.blue,PBI.blue,PBI.navy,PBI.navy,PBI.orange,PBI.orange,PBI.teal,PBI.teal,PBI.violet,PBI.violet], borderRadius: 2, borderSkipped: false }]
+  },
+  options: { ...hbarOpt(v => '$'+v+'M'), plugins: { ...DEF_OPT.plugins, tooltip: { ...DEF_OPT.plugins.tooltip, callbacks: { label: ctx => ` $${ctx.raw}M` } } } }
+});
+
+new Chart('c-prod-margin', {
+  type: 'bar',
+  data: {
+    labels: ['P18','P28','P21','P5','P9','P13','P16','P1','P26','P17'],
+    datasets: [{ data: [93.0,92.9,92.9,92.8,92.8,92.7,92.7,92.7,92.7,92.6], backgroundColor: PBI.green, borderRadius: 2, borderSkipped: false }]
+  },
+  options: { ...hbarOpt(v => v.toFixed(1)+'%'), scales: { x: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => v.toFixed(1)+'%' }, grid: { color: PBI.grid }, border: { display: false }, min: 91.5, max: 93.5 }, y: { ticks: { font: { size: 10 }, color: PBI.text }, grid: { display: false }, border: { display: false } } } }
+});
+
+new Chart('c-scatter-pos', {
+  type: 'bubble',
+  data: {
+    datasets: [{
+      data: [
+        {x:12.6,y:92.5,r:10},{x:12.2,y:92.4,r:9},{x:11.0,y:92.6,r:8},
+        {x:11.0,y:92.5,r:8},{x:10.8,y:92.3,r:7},{x:10.7,y:92.7,r:7},
+        {x:10.6,y:92.4,r:7},{x:10.1,y:92.5,r:6},{x:10.0,y:92.6,r:6},{x:9.9,y:92.5,r:6},
+        {x:8.5,y:92.8,r:5},{x:7.2,y:92.3,r:5},{x:6.1,y:92.7,r:4},{x:5.4,y:92.9,r:4},{x:4.2,y:92.5,r:3}
+      ],
+      backgroundColor: PBI.blue+'88', borderColor: PBI.blue, borderWidth: 1
+    }]
+  },
+  options: { ...DEF_OPT, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => '$'+v+'M' }, grid: { color: PBI.grid }, border: { display: false }, title: { display: true, text: 'Total Revenue', font: { size: 9 }, color: PBI.text } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => v.toFixed(1)+'%' }, grid: { color: PBI.grid }, border: { display: false }, min: 91.5, max: 93.5, title: { display: true, text: 'Avg Profit Margin', font: { size: 9 }, color: PBI.text } } } }
+});
+
+function donutChart(id, data, colors, cutout='68%') {
+  new Chart(id, { type: 'doughnut', data: { labels: data.map(d=>d.l), datasets: [{ data: data.map(d=>d.v), backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 4 }] }, options: { ...DEF_OPT, cutout, plugins: { legend: { display: false }, tooltip: { ...DEF_OPT.plugins.tooltip, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}%` } } } } });
+}
+donutChart('c-ch-rev', [{l:'Wholesale',v:54},{l:'Distributor',v:31},{l:'Export',v:15}], [PBI.blue,PBI.navy,PBI.orange]);
+donutChart('c-ch-profit', [{l:'Wholesale',v:54},{l:'Distributor',v:31},{l:'Export',v:15}], [PBI.green,PBI.teal,PBI.gold]);
+donutChart('c-ch-margin', [{l:'Wholesale',v:33.6},{l:'Distributor',v:33.3},{l:'Export',v:33.1}], [PBI.purple,PBI.pink,PBI.violet]);
+
+// ─── PAGE 3: Geographic ───
+const custRevTop = { labels: ['Aibox Co','State Ltd','Pixoboo','Organon','Realbuzz'], data: [12.64,12.22,10.99,10.96,10.75] };
+const custRevBot = { labels: ['Twitterlist','Linkbuzz','Izio','Rooxo','Gabtune'], data: [4.12,4.34,4.56,4.68,4.81] };
+
+function makeHBar(id, labels, data, color, fmtFn) {
+  new Chart(id, { type: 'bar', data: { labels, datasets: [{ data, backgroundColor: color, borderRadius: 2, borderSkipped: false }] }, options: { indexAxis: 'y', ...DEF_OPT, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text, callback: fmtFn || (v=>'$'+v+'M') }, grid: { color: PBI.grid }, border: { display: false } }, y: { ticks: { font: { size: 9 }, color: PBI.text }, grid: { display: false }, border: { display: false } } } } });
+}
+
+makeHBar('c-top-cust-rev',   custRevTop.labels, custRevTop.data, PBI.blue);
+makeHBar('c-bot-cust-rev',   custRevBot.labels, custRevBot.data, PBI.red);
+makeHBar('c-top-cust-margin', ['Aibox Co','State Ltd','Pixoboo','Organon','Realbuzz'], [93.1,93.0,92.9,92.8,92.8], PBI.green, v=>v.toFixed(1)+'%');
+makeHBar('c-bot-cust-margin', ['Twitterlist','Linkbuzz','Izio','Rooxo','Gabtune'], [91.8,91.9,92.0,92.1,92.1], PBI.orange, v=>v.toFixed(1)+'%');
+makeHBar('c-top-states',  ['California','Texas','Florida','New York','Illinois'], [48.2,42.1,37.8,29.4,22.6], PBI.navy);
+makeHBar('c-bot-states',  ['Wyoming','Vermont','N. Dakota','Alaska','S. Dakota'], [1.2,1.4,1.6,1.8,2.1], PBI.red);
+
+donutChart('c-region-rev', [{l:'West',v:30.1},{l:'South',v:27.1},{l:'Midwest',v:25.9},{l:'Northeast',v:16.9}], [PBI.blue,PBI.orange,PBI.navy,PBI.red]);
+donutChart('c-region-margin', [{l:'West',v:25.2},{l:'South',v:24.8},{l:'Midwest',v:24.7},{l:'Northeast',v:25.3}], [PBI.green,PBI.teal,PBI.violet,PBI.gold]);
+
+new Chart('c-region-bubble', {
+  type: 'bubble',
+  data: { datasets: [
+    { label: 'West',      data: [{x:372,y:92.6,r:18}], backgroundColor: PBI.blue+'cc' },
+    { label: 'South',     data: [{x:335,y:92.5,r:16}], backgroundColor: PBI.orange+'cc' },
+    { label: 'Midwest',   data: [{x:320,y:92.4,r:15}], backgroundColor: PBI.navy+'cc' },
+    { label: 'Northeast', data: [{x:208,y:92.5,r:10}], backgroundColor: PBI.red+'cc' },
+  ]},
+  options: { ...DEF_OPT, plugins: { ...DEF_OPT.plugins, legend: { display: true, position: 'right', labels: { font: { size: 9 }, color: PBI.text, boxWidth: 10, padding: 6 } } }, scales: { x: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => '$'+v+'M' }, grid: { color: PBI.grid }, border: { display: false }, min: 150, max: 430, title: { display: true, text: 'Total Revenue', font: { size: 9 }, color: PBI.text } }, y: { ticks: { font: { size: 9 }, color: PBI.text, callback: v => v.toFixed(1)+'%' }, grid: { color: PBI.grid }, border: { display: false }, min: 91.5, max: 93.5, title: { display: true, text: 'Profit Margin %', font: { size: 9 }, color: PBI.text } } } }
+});
+
+// ─── Interactions ───
+function switchPage(idx, btn) {
+  document.querySelectorAll('.page').forEach((p,i) => p.classList.toggle('active', i===idx));
+  document.querySelectorAll('.pbi-nav-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+}
+
+function toggleChip(el, group) {
+  const siblings = el.parentElement.querySelectorAll('.chip');
+  if (el.textContent === 'All') {
+    siblings.forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  } else {
+    el.parentElement.querySelector('.chip').classList.remove('active');
+    el.classList.toggle('active');
+    const anyActive = [...siblings].slice(1).some(c => c.classList.contains('active'));
+    if (!anyActive) el.parentElement.querySelector('.chip').classList.add('active');
+  }
+}
+
+function flipPanel(which, btn) {
+  document.getElementById('top-panel').style.display = which==='top' ? 'grid' : 'none';
+  document.getElementById('bottom-panel').style.display = which==='bottom' ? 'grid' : 'none';
+  btn.parentElement.querySelectorAll('.flip-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function applyFilters() { /* Simulate filter interaction */ }
+</script>
+</body>
+</html>
